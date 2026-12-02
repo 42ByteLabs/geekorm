@@ -39,32 +39,28 @@ impl QueryType {
                 }
 
                 // Add to Values
-                if matches!(nvalue.value(), Value::Null) {
-                    columns.push(format!("{} = NULL", column_name));
-                } else {
-                    // SECURITY: String values should never be directly inserted into the query
-                    let mut value_param = format!("{} = ", column_name);
-                    // This is to prevent SQL injection attacks
-                    // SECURITY: Parameterise all the values being passed in
-                    match query.values.binding_mode {
-                        ValueBindingMode::Placeholder => {
-                            value_param.push('?');
-                        }
-                        ValueBindingMode::Named => {
-                            value_param.push_str(&format!(":{}", column_name));
-                        }
-                        ValueBindingMode::Numeric => {
-                            let index = query
-                                .values
-                                .get_index(column_name.as_str())
-                                .expect("Failed to fetch value index");
-                            value_param.push_str(&format!("?{}", index));
-                        }
+                // SECURITY: String values should never be directly inserted into the query
+                let mut value_param = format!("{} = ", column_name);
+                // This is to prevent SQL injection attacks
+                // SECURITY: Parameterise all the values being passed in
+                match query.values.binding_mode {
+                    ValueBindingMode::Placeholder => {
+                        value_param.push('?');
                     }
-
-                    columns.push(value_param);
-                    parameters.push(column_name, nvalue.value().clone());
+                    ValueBindingMode::Named => {
+                        value_param.push_str(&format!(":{}", column_name));
+                    }
+                    ValueBindingMode::Numeric => {
+                        let index = query
+                            .values
+                            .get_index(column_name.as_str())
+                            .expect("Failed to fetch value index");
+                        value_param.push_str(&format!("?{}", index));
+                    }
                 }
+
+                columns.push(value_param);
+                parameters.push(column_name, nvalue.value().clone());
             }
 
             // Generate the column names
@@ -117,8 +113,13 @@ mod tests {
                     ColumnType::Integer,
                     ColumnOptions::primary_key(),
                 )),
-                Column::from(("name".to_string(), ColumnType::Text)),
+                Column::from((
+                    "name".to_string(),
+                    ColumnType::Text,
+                    ColumnOptions::unique(),
+                )),
                 Column::from(("email".to_string(), ColumnType::Text)),
+                Column::from(("age".to_string(), ColumnType::Integer)),
             ])
             .into(),
         )
@@ -139,6 +140,30 @@ mod tests {
         assert_eq!(
             query.query,
             "UPDATE Test SET name = ?2, email = ?3 WHERE id = ?1;"
+        );
+        assert_eq!(query.values().len(), 3);
+    }
+
+    #[test]
+    fn sqlite_update_with_null() {
+        let table = table();
+        let query = QueryBuilder::update()
+            .table(&table)
+            .add_value("id", "1")
+            .add_value("name", "bob")
+            .add_value("email", Value::Null)
+            .build()
+            .unwrap();
+
+        // The trailing NULL must retain its numeric placeholder and binding.
+        assert_eq!(
+            query.query,
+            "UPDATE Test SET name = ?2, email = ?3 WHERE id = ?1;"
+        );
+        assert_eq!(query.values().len(), 3);
+        assert_eq!(
+            query.values().values().last().unwrap().value(),
+            &Value::Null
         );
     }
 
