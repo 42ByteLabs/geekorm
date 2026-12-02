@@ -514,17 +514,17 @@ impl<'a> QueryBuilder<'a> {
     }
 
     /// Pagination using a page (cursor)
-    pub fn page(&mut self, page: &Page) -> &mut Self {
-        // TODO(geekmasher): Does converting to usize cause any issues
-        self.page = Some(page.clone());
+    pub fn page(&mut self, page: impl Into<Page>) -> &mut Self {
+        self.page = Some(page.into());
         self
     }
 
     /// Add a limit to the query
-    pub fn limit(&mut self, limit: usize) -> &mut Self {
+    pub fn limit(&mut self, limit: u32) -> &mut Self {
         if limit != 0 {
+            self.page.get_or_insert(Page::new());
             if let Some(page) = self.page.as_mut() {
-                page.limit = limit as u32;
+                page.limit = limit;
             }
         } else {
             self.set_error(Error::QueryBuilderError {
@@ -535,10 +535,14 @@ impl<'a> QueryBuilder<'a> {
         self
     }
 
-    /// Add an offset to the query
-    pub fn offset(&mut self, offset: usize) -> &mut Self {
+    /// Add an offset to the query manually
+    /// Its recommended to use `.page()` versus offset
+    ///
+    /// In v0.13 this changed from calculating based off the limt set but now its an absolute offset
+    pub fn offset(&mut self, offset: u32) -> &mut Self {
+        self.page.get_or_insert(Page::new());
         if let Some(page) = self.page.as_mut() {
-            page.page = page.limit / offset as u32;
+            page.absolute_offset = Some(offset);
         }
         self
     }
