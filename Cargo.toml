@@ -13,7 +13,7 @@ version = "0.12.0"
 license = "MIT"
 
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.100.1"
 
 keywords = ["database", "orm", "sql", "sqlite"]
 categories = ["database"]
