@@ -104,13 +104,21 @@ pub fn generate_query_builder(
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
     let mut insert_values = TokenStream::new();
+    let mut update_values = TokenStream::new();
+
     for column in table.columns.columns.iter() {
         if column.skip {
             continue;
         }
         let name = &column.name;
         let ident = syn::Ident::new(name.as_str(), name.span());
-        insert_values.extend(quote! {
+
+        if !column.is_auto_increment() {
+            insert_values.extend(quote! {
+                .add_value(#name, &item.#ident)
+            });
+        }
+        update_values.extend(quote! {
             .add_value(#name, &item.#ident)
         });
     }
@@ -141,7 +149,7 @@ pub fn generate_query_builder(
             fn query_update(item: &Self) -> geekorm::Query {
                 geekorm::QueryBuilder::update()
                     .table(#ident::table())
-                    #insert_values
+                    #update_values
                     .build()
                     .expect("Failed to build update query")
             }

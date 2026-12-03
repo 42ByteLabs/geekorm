@@ -363,6 +363,11 @@ impl ColumnDerive {
         self.colopts.unique
     }
 
+    /// Check if the column auto increments
+    pub(crate) fn is_auto_increment(&self) -> bool {
+        self.colopts.auto_increment
+    }
+
     pub(crate) fn is_searchable(&self) -> bool {
         matches!(&self.mode, Some(ColumnMode::Searchable { enabled: true }))
     }
