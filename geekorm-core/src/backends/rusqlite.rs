@@ -98,11 +98,8 @@ impl GeekConnection for rusqlite::Connection {
             .prepare(query.as_sql())
             .map_err(|e| crate::Error::RuSQLiteError(e.to_string()))?;
 
-        let params = if query.has_parameters() {
-            values_to_rusqlite(query.parameters())
-        } else {
-            values_to_rusqlite(query.values())
-        };
+        let params = values_to_rusqlite(query.values());
+
         #[cfg(feature = "log")]
         {
             debug!("Query Params :: {:?}", params);
@@ -137,11 +134,8 @@ impl GeekConnection for rusqlite::Connection {
             .prepare(query.as_sql())
             .map_err(|e| crate::Error::RuSQLiteError(e.to_string()))?;
 
-        let params = if query.has_parameters() {
-            values_to_rusqlite(query.parameters())
-        } else {
-            values_to_rusqlite(query.values())
-        };
+        let params = values_to_rusqlite(query.values());
+
         #[cfg(feature = "log")]
         {
             debug!("Query First Params :: {:?}", params);
@@ -171,11 +165,8 @@ impl GeekConnection for rusqlite::Connection {
             .prepare(query.as_sql())
             .map_err(|e| crate::Error::RuSQLiteError(e.to_string()))?;
 
-        let params = if query.has_parameters() {
-            values_to_rusqlite(query.parameters())
-        } else {
-            values_to_rusqlite(query.values())
-        };
+        let params = values_to_rusqlite(query.values());
+
         #[cfg(feature = "log")]
         {
             debug!("Execute Params :: {:?}", params);
@@ -234,7 +225,7 @@ impl GeekConnection for rusqlite::Connection {
             .prepare(query.as_sql())
             .map_err(|e| crate::Error::RuSQLiteError(e.to_string()))?;
 
-        let params = values_to_rusqlite(&query.parameters());
+        let params = values_to_rusqlite(&query.values());
 
         //let params = rusqlite::params_from_iter(query.parameters);
         let mut res = statement

@@ -21,9 +21,6 @@ pub struct Query {
 
     /// Values are data for inserting
     pub(crate) values: Values,
-
-    /// Parameters are data for binding
-    pub(crate) params: Values,
 }
 
 impl Query {
@@ -87,16 +84,6 @@ impl Query {
         &self.values
     }
 
-    /// Get the parameters for the query
-    pub fn parameters(&self) -> &Values {
-        &self.params
-    }
-
-    /// Has parameters
-    pub fn has_parameters(&self) -> bool {
-        !self.params.is_empty()
-    }
-
     /// Push a string onto the query
     pub(crate) fn push(&mut self, value: String) {
         self.query.push_str(&value);
@@ -122,13 +109,12 @@ impl From<(String, QueryType)> for Query {
     }
 }
 
-impl From<(String, QueryType, Values, Values)> for Query {
-    fn from(value: (String, QueryType, Values, Values)) -> Self {
+impl From<(String, QueryType, Values)> for Query {
+    fn from(value: (String, QueryType, Values)) -> Self {
         Query {
             query: value.0,
             query_type: value.1,
             values: value.2,
-            params: value.3,
         }
     }
 }

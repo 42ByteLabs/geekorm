@@ -103,6 +103,10 @@ impl Column {
     pub fn is_not_null(&self) -> bool {
         self.column_options.not_null
     }
+    /// If the column auto-increments
+    pub fn is_auto_increment(&self) -> bool {
+        self.column_options.auto_increment
+    }
 }
 
 impl Columns {
