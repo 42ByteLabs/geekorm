@@ -43,7 +43,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use crate::{GeekConnection, QueryBuilderTrait, QueryType, TableBuilder, Value, Values};
+use crate::{GeekConnection, QueryBuilderTrait, QueryType, TableBuilder, Value};
 
 use super::DatabaseValue;
 use super::connect::ConnectionManager;
@@ -334,13 +334,7 @@ impl GeekConnection for libsql::Connection {
 fn convert_values(query: &crate::Query) -> Result<Vec<libsql::Value>, crate::Error> {
     let mut parameters: Vec<libsql::Value> = Vec::new();
 
-    // TODO(geekmasher): This is awful, need to refactor this
-    let values: &Values = match query.query_type() {
-        QueryType::Insert | QueryType::Update => &query.parameters(),
-        _ => &query.values(),
-    };
-
-    for nvalue in values.values() {
+    for nvalue in query.values().values() {
         // Cast to DatabaseValue
         let value = DatabaseValue::from(nvalue.value());
 
