@@ -63,13 +63,11 @@ impl BatchQueries {
             // TODO: Determine query type based on the content of the query
             let query_type = QueryType::Unknown;
             let values = Values::new(); // Placeholder for actual values
-            let params = Values::new(); // Placeholder for actual parameters
 
             batch_queries.queries.push(Query {
                 query,
                 query_type,
                 values,
-                params,
             });
         }
         Ok(batch_queries)

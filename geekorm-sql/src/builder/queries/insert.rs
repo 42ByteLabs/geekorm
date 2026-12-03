@@ -81,7 +81,6 @@ mod tests {
         let table = table();
         let query = crate::QueryBuilder::insert()
             .table(&table)
-            .add_value("id", 1)
             .add_value("name", "John Doe")
             .add_value("email", "john.doe@example.com")
             .build()
@@ -95,6 +94,40 @@ mod tests {
     }
 
     #[test]
+    fn sqlite_insert_auto_increment() {
+        let table = Table::new(
+            "Test",
+            Columns::new(vec![
+                Column::from((
+                    "id".to_string(),
+                    ColumnType::Text,
+                    ColumnOptions {
+                        auto_increment: false,
+                        ..ColumnOptions::primary_key()
+                    },
+                )),
+                Column::from(("name".to_string(), ColumnType::Text)),
+            ]),
+        );
+        let query = QueryBuilder::insert()
+            .table(&table)
+            .add_value("id", "000000-0000-0000-000000")
+            .add_value("name", "GeekMasher")
+            .build()
+            .unwrap();
+
+        assert_eq!(
+            query.as_sql(),
+            "INSERT INTO Test (id, name) VALUES (?1, ?2);"
+        );
+        assert_eq!(query.values().len(), 2);
+        assert_eq!(
+            query.values().get(&"id".to_string()).unwrap(),
+            &Value::Text("000000-0000-0000-000000".to_string())
+        );
+    }
+
+    #[test]
     fn sqlite_insert_rollback() {
         let table = table();
         let query = crate::QueryBuilder::insert()
@@ -102,7 +135,6 @@ mod tests {
                 options: SqliteBackendOptions { transactions: true },
             })
             .table(&table)
-            .add_value("id", 1)
             .add_value("name", "John Doe")
             .add_value("email", "john.doe@example.com")
             .build()

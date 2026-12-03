@@ -93,7 +93,6 @@ impl AlterQuery {
             query: self.sql(),
             query_type: QueryType::Alter,
             values: crate::Values::new(),
-            params: crate::Values::new(),
         })
     }
 

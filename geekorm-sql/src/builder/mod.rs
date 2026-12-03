@@ -31,7 +31,7 @@ use columns::Columns;
 use self::queries::alter::{AlterMode, AlterQuery};
 
 /// Query Type enum
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum QueryType {
     /// Create Query
     Create,
@@ -226,13 +226,6 @@ impl<'a> QueryBuilder<'a> {
                     location: String::from("QueryBuilder::add_value"),
                 });
                 return self;
-            }
-            // TODO: Should this be done at a lower level?
-            if let Some(pkcolumn) = table.get_primary_key() {
-                if pkcolumn.name == column && matches!(self.query_type, QueryType::Insert) {
-                    // Skip column if its the PK and INSERT query
-                    return self;
-                }
             }
 
             self.values.push(column.to_string(), value.into());
@@ -562,7 +555,6 @@ impl<'a> QueryBuilder<'a> {
             query: self.query_type.to_sql(self)?,
             query_type: self.query_type.clone(),
             values: self.values.clone(),
-            params: self.values.clone(),
         };
 
         Ok(query)

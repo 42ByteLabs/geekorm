@@ -135,11 +135,9 @@ impl ToSql for WhereClause {
                         stream.push_str(&format!(":{}", column));
                     }
                     ValueBindingMode::Numeric => {
-                        let index = query
-                            .values
-                            .get_index(column.as_str())
-                            .expect("Failed to fetch value index");
-                        stream.push_str(&format!("?{}", index));
+                        if let Some(index) = query.values.get_index(column.as_str()) {
+                            stream.push_str(&format!("?{}", index));
+                        }
                     }
                 }
 
