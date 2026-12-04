@@ -63,7 +63,7 @@ migrations = ["dep:syn", "dep:quote", "dep:proc-macro2"]
 
 internal = []
 
-codegen = []
+codegen = ["dep:quote", "dep:proc-macro2"]
 
 [dependencies]
 geekorm-sql = { version = "0.1.0", path = "../geekorm-sql/", features = ["all"] }
@@ -82,25 +82,25 @@ uuid = { version = "1.23", features = ["v4", "serde"], optional = true }
 chrono = { version = "0.4", optional = true, features = ["serde"] }
 semver = { version = "1.0", optional = true, features = ["serde"] }
 # Two Factor Authentication
-totp-rs = { version = "5.7", features = ["serde_support", "gen_secret"], optional = true }
+totp-rs = { version = "6.0", features = ["serde", "gen_secret"], optional = true }
 # Random number generation
 rand = { version = "0.10", optional = true }
 rand_core = { version = "0.10", optional = true }
 
 # For hashing data
 pbkdf2 = { version = "0.13", features = ["phc"], optional = true }
-argon2 = { version = "0.5", features = ["std", "simple"], optional = true }
+argon2 = { version = "0.6", features = ["getrandom"], optional = true }
 sha-crypt = { version = "0.6", features = ["password-hash"], optional = true }
 password-hash = { version = "0.6", features = ["getrandom"], optional = true }
 
 # Backends
-libsql = { version = "0.9", optional = true }
-rusqlite = { version = "0.40", features = ["bundled"], optional = true }
-serde_rusqlite = { version = "0.43", optional = true }
+libsql = { version = "0.10", optional = true }
+rusqlite = { version = "0.43", features = ["bundled"], optional = true }
+serde_rusqlite = { version = "0.45", optional = true }
 
 # Tokenization
 quote = { version = "1.0", optional = true }
-syn = { version = "2.0", optional = true }
+syn = { version = "3.0", optional = true }
 proc-macro2 = { version = "1.0", optional = true }
 
 tokio = { version = "1.52", features = ["full"], optional = true }

@@ -50,7 +50,7 @@ async fn main() -> Result<()> {
     }
 
     // Query all projects
-    let all_projects = Projects::fetch_all(&conn).await?;
+    let all_projects = Projects::all(&conn).await?;
     for proj in all_projects.iter() {
         println!(">>> {:?}", proj);
     }

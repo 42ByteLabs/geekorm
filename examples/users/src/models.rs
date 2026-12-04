@@ -74,7 +74,7 @@ impl Users {
     ) -> Result<Users> {
         let username = username.into();
         let password = password.into();
-        let mut user = Users::fetch_by_username(connection, username).await?;
+        let user = Users::fetch_by_username(connection, username).await?;
 
         // Check password using the helper
         if !user.check_password(password)? {

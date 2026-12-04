@@ -11,6 +11,6 @@ authors.workspace = true
 [dependencies]
 geekorm = { path = "../../", features = ["libsql"] }
 serde = { version = "1", features = ["derive"] }
-libsql = "^0.9"
+libsql = "^0.10"
 tokio = { version = "1", features = ["full"] }
 anyhow = "1"

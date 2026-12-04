@@ -24,14 +24,12 @@ geekorm = { path = "../", version = "^0.12.0", features = ["utils", "migrations"
 geekorm-core = { path = "../geekorm-core", version = "^0.12.0", features = ["migrations", "rusqlite", "codegen"] }
 
 # libsql = { version = "0.9", optional = true }
-rusqlite = { version = "0.40" }
+rusqlite = { version = "0.43" }
 
 # CLI
 clap = { version = "4.6", features = ["derive", "env"] }
 console = "0.16"
 dialoguer = { version = "0.12", features = ["fuzzy-select", "password"] }
-indicatif = "0.18"
-dotenvy = { version = "0.15", features = ["cli"] }
 
 tokio = { version = "1", features = ["full"] }
 
@@ -40,7 +38,7 @@ log = "0.4"
 env_logger = "0.11"
 
 quote = "1"
-syn = "2"
+syn = "3"
 proc-macro2 = "1"
 
 serde = { version = "1.0", features = ["derive"] }
