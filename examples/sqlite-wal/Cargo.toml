@@ -18,4 +18,4 @@ anyhow = "1"
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["full"] }
 
-rusqlite = "^0.39"
+rusqlite = "^0.43"
