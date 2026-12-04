@@ -66,7 +66,9 @@ impl Column {
 
     /// Get the column name
     pub fn name_alias(&self) -> String {
-        if let Some(alias) = &self.alias {
+        if let Some(alias) = &self.alias
+            && !alias.is_empty()
+        {
             alias.clone()
         } else {
             self.name.clone()
