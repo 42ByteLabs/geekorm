@@ -38,7 +38,14 @@ pub(crate) struct ColumnsV1 {
 
 impl From<ColumnsV1> for Columns {
     fn from(value: ColumnsV1) -> Self {
-        Self::new(value.columns.iter().map(|c| c.clone().into()).collect())
+        Self::new(
+            value
+                .columns
+                .into_iter()
+                .filter(|column| !column.skip)
+                .map(Column::from)
+                .collect(),
+        )
     }
 }
 
@@ -110,5 +117,78 @@ impl DatabaseV1 {
             created_at: now,
             updated_at: now,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use geekorm::QueryBuilder;
+    use geekorm_core::backends::TableInfo;
+    use geekorm_core::migrations::{
+        MigrationState,
+        validate::{Validator, validate_database},
+    };
+
+    #[test]
+    fn legacy_schema_excludes_skipped_fields() {
+        let options = serde_json::json!({
+            "primary_key": false,
+            "foreign_key": "",
+            "unique": false,
+            "not_null": false,
+            "auto_increment": false
+        });
+        let json = serde_json::json!({
+            "tables": [{
+                "name": "Users",
+                "columns": {
+                    "columns": [
+                        {
+                            "name": "name",
+                            "column_type": { "Text": options.clone() },
+                            "alias": "",
+                            "skip": false
+                        },
+                        {
+                            "name": "cached_label",
+                            "column_type": { "Text": options },
+                            "alias": "",
+                            "skip": true
+                        }
+                    ]
+                }
+            }]
+        });
+        let legacy: DatabaseV1 = serde_json::from_value(json).unwrap();
+        let database = legacy.migrate().unwrap();
+        let table = &database.tables[0];
+
+        assert_eq!(database.get_table_columns("Users"), vec!["name"]);
+        let query = QueryBuilder::create().table(table).build().unwrap();
+        assert_eq!(
+            query.as_sql(),
+            "CREATE TABLE IF NOT EXISTS Users (name TEXT);"
+        );
+
+        // A database with only the persisted field must not need a migration.
+        let live_tables = vec![(
+            "Users".to_string(),
+            vec![TableInfo {
+                name: "name".to_string(),
+                coltype: "TEXT".to_string(),
+                ..Default::default()
+            }],
+        )];
+        let schema = geekorm_core::Database {
+            tables: database.tables,
+        };
+        let mut validator = Validator {
+            errors: Vec::new(),
+            quick: false,
+        };
+        let state = validate_database(&live_tables, &schema, &mut validator).unwrap();
+        assert!(matches!(state, MigrationState::UpToDate), "{state:?}");
+        assert!(validator.errors.is_empty(), "{:?}", validator.errors);
     }
 }
