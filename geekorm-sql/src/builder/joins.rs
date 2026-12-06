@@ -136,7 +136,7 @@ impl ToSql for TableJoinOptions {
             .child
             .get_primary_key()
             .expect("Failed to get child primary key");
-        stream.push_str(&ccolumn.name);
+        stream.push_str(&ccolumn.name_alias());
 
         stream.push_str(" = ");
 
@@ -151,7 +151,7 @@ impl ToSql for TableJoinOptions {
         stream.push('.');
 
         // Get the column name or alias
-        let pcolumn_name = pcolumn.name();
+        let pcolumn_name = pcolumn.name_alias();
         stream.push_str(&pcolumn_name);
         Ok(())
     }

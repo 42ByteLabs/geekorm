@@ -495,14 +495,31 @@ impl<'a> QueryBuilder<'a> {
         }
     }
 
+    /// Resolve SQL identifiers without changing the names used for bindings.
+    pub(crate) fn physical_column_name(&self, name: &str) -> String {
+        let (table, column, qualifier) = if let Some((table_name, column)) = name.split_once('.') {
+            (self.find_table(table_name), column, Some(table_name))
+        } else {
+            (self.find_table_default(), name, None)
+        };
+        let physical_name = table
+            .and_then(|table| table.find_column(column))
+            .map(Column::name_alias)
+            .unwrap_or_else(|| column.to_string());
+        match qualifier {
+            Some(table_name) => format!("{table_name}.{physical_name}"),
+            None => physical_name,
+        }
+    }
+
     fn validate_table_column(&self, column: &str) -> Result<bool, Error> {
         if let Some(table) = self.find_table_default() {
-            Ok(table.columns.contains(&column))
+            Ok(table.columns.contains(column))
         } else {
-            return Err(Error::QueryBuilderError {
+            Err(Error::QueryBuilderError {
                 error: String::from("No table specified"),
                 location: String::from("validate_table_column"),
-            });
+            })
         }
     }
 

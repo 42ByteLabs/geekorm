@@ -36,7 +36,7 @@ impl Table {
     /// Add a column to the table.
     pub fn add_column(&mut self, column: &Column) {
         let mut col = column.clone();
-        col.table_name = Some(self.name.to_string());
+        col.table_name = Some(self.name.clone());
 
         self.columns.columns.push(col);
     }
@@ -85,7 +85,11 @@ impl Table {
 
     /// Get the full name of a column in the format "table.column"
     pub fn get_fullname(&self, column: &str) -> String {
-        self.name.to_owned() + "." + column
+        let column = self
+            .find_column(column)
+            .map(Column::name_alias)
+            .unwrap_or_else(|| column.to_string());
+        format!("{}.{}", self.name, column)
     }
 }
 
@@ -151,6 +155,50 @@ mod tests {
             .to_sql_stream(&mut sql, &QueryBuilder::default())
             .unwrap();
         assert_eq!(sql, "FROM users");
+    }
+
+    #[test]
+    fn legacy_table_literal() {
+        // Historical generated migration modules use this exhaustive literal.
+        let table = Table {
+            name: "Users".to_string(),
+            columns: Columns::new(vec![]),
+            database: None,
+        };
+        assert_eq!(table.name, "Users");
+    }
+
+    #[test]
+    fn sqlite_join_qualifies_appended_columns() {
+        let users = Table::new(
+            "Users",
+            Columns::new(vec![Column::from((
+                "id".to_string(),
+                ColumnType::Integer,
+                crate::ColumnOptions::primary_key(),
+            ))]),
+        );
+        let mut posts = Table::new(
+            "Posts",
+            Columns::new(vec![Column::new_foreign_key("author", "Users.id")]),
+        );
+        let id = Column::from(("id", ColumnType::Integer));
+        posts.add_column(&id);
+
+        assert_eq!(id.table_name, None);
+        assert_eq!(
+            posts.find_column("id").unwrap().table_name.as_deref(),
+            Some("Posts")
+        );
+        let query = QueryBuilder::select()
+            .table(&posts)
+            .join(&users)
+            .build()
+            .unwrap();
+        assert_eq!(
+            query.as_sql(),
+            "SELECT Posts.author, Posts.id, Users.id FROM Posts JOIN Users ON Posts.author = Users.id;"
+        );
     }
 
     #[test]

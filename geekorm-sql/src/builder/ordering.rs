@@ -25,7 +25,7 @@ impl ToSql for OrderClause {
             stream.push_str("ORDER BY ");
 
             for (index, (col, order)) in self.columns.iter().enumerate() {
-                stream.push_str(col);
+                stream.push_str(&query.physical_column_name(col));
                 stream.push(' ');
 
                 order.to_sql_stream(stream, query).unwrap();
@@ -114,11 +114,14 @@ impl ToSql for CaseExpression {
     fn to_sql_stream(
         &self,
         stream: &mut String,
-        _query: &super::QueryBuilder,
+        query: &super::QueryBuilder,
     ) -> Result<(), crate::Error> {
         let mut cases = Vec::new();
 
-        stream.push_str(&format!("CASE {} ", self.column));
+        stream.push_str(&format!(
+            "CASE {} ",
+            query.physical_column_name(&self.column)
+        ));
 
         for named_value in &self.cases.values {
             // SECURITY: Does this cause SQLi attacks based on a enum name/rename??

@@ -57,10 +57,12 @@ impl Column {
 
     /// Full column name
     pub fn fullname(&self) -> String {
-        if let Some(table_name) = &self.table_name {
-            format!("{}.{}", table_name, self.name)
+        if let Some(table_name) = &self.table_name
+            && !table_name.is_empty()
+        {
+            format!("{}.{}", table_name, self.name_alias())
         } else {
-            self.name.clone()
+            self.name_alias()
         }
     }
 
@@ -210,38 +212,31 @@ impl ColumnOptions {
 }
 
 impl ToSql for Column {
-    fn sql(&self) -> String {
-        // Simple name
-        let mut stream = String::new();
-        stream.push_str(&self.name());
-
-        // Append the alias
-        if let Some(alias) = &self.alias {
-            if !alias.is_empty() {
-                stream.push_str(" AS ");
-                stream.push_str(alias);
-            }
-        }
-        stream
-    }
-
     fn to_sql_stream(&self, stream: &mut String, query: &super::QueryBuilder) -> Result<(), Error> {
-        match query.query_type {
-            QueryType::Create => {
-                stream.push_str(&self.name);
-                stream.push(' ');
-                let col_type = self
-                    .column_type
-                    .to_sql_with_options(&self.column_options, query)?;
-                stream.push_str(&col_type);
+        if matches!(query.query_type, QueryType::Create) {
+            stream.push_str(&self.name_alias());
+            stream.push(' ');
+            let col_type = self
+                .column_type
+                .to_sql_with_options(&self.column_options, query)?;
+            stream.push_str(&col_type);
+        } else {
+            // Join required
+            if let Some(tn) = &self.table_name
+                && !tn.is_empty()
+                && !query.joins.is_empty()
+            {
+                stream.push_str(tn);
+                stream.push('.');
             }
-            _ => {
-                if query.joins.is_empty() {
-                    stream.push_str(&self.sql());
-                } else {
-                    stream.push_str(&self.fullname());
-                }
+
+            if let Some(alias) = &self.alias
+                && !alias.is_empty()
+            {
+                stream.push_str(alias);
+                stream.push_str(" AS ");
             }
+            stream.push_str(&self.name());
         }
         Ok(())
     }
@@ -401,7 +396,7 @@ mod tests {
 
         let column_sql = column.to_sql(&query).unwrap();
 
-        assert_eq!(column_sql.as_str(), "id AS pk");
+        assert_eq!(column_sql.as_str(), "pk AS id");
     }
 
     #[test]

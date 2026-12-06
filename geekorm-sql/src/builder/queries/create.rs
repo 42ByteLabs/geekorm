@@ -12,7 +12,9 @@ fn foreign_key(full_query: &mut String, foreign_keys: Vec<&Column>) {
 
         keys.push(format!(
             "FOREIGN KEY ({}) REFERENCES {} ({})",
-            foreign_key.name, ctable, ccolumn
+            foreign_key.name_alias(),
+            ctable,
+            ccolumn
         ));
     }
     full_query.push_str(&keys.join(", "));
