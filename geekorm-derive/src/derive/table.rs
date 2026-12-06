@@ -14,7 +14,6 @@ use geekorm_core::{PrimaryKey, Table};
 #[derive(Debug, Clone)]
 pub(crate) struct TableDerive {
     pub name: String,
-    // pub alias: Option<String>,
     pub columns: ColumnsDerive,
     /// Database name
     pub database: Option<String>,
@@ -28,8 +27,9 @@ impl TableDerive {
                     self.name = name.to_string();
                 }
             } else if let Some(GeekAttributeKeys::Rename) = &attr.key {
-                if let Some(GeekAttributeValue::String(name)) = &attr.value {
-                    self.name = name.to_string();
+                if let Some(GeekAttributeValue::String(alias)) = &attr.value {
+                    // Query builders use `name` as the physical table identifier.
+                    self.name = alias.to_string();
                 }
             } else if Some(GeekAttributeKeys::Database {}) == attr.key {
                 if let Some(GeekAttributeValue::String(name)) = &attr.value {
