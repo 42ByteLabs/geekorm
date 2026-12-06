@@ -31,7 +31,7 @@ impl QueryType {
                 // Security: The column must be a column is knows
                 let column = table.find_column(nvalue.name()).unwrap();
                 // Get the column (might be an alias)
-                let column_name = column.name();
+                let column_name = column.name_alias();
 
                 // Skip PK or auto increment columns
                 if column.column_options.primary_key {
@@ -48,19 +48,19 @@ impl QueryType {
                         value_param.push('?');
                     }
                     ValueBindingMode::Named => {
-                        value_param.push_str(&format!(":{}", column_name));
+                        value_param.push_str(&format!(":{}", nvalue.name()));
                     }
                     ValueBindingMode::Numeric => {
                         let index = query
                             .values
-                            .get_index(column_name.as_str())
+                            .get_index(nvalue.name())
                             .expect("Failed to fetch value index");
                         value_param.push_str(&format!("?{}", index));
                     }
                 }
 
                 columns.push(value_param);
-                parameters.push(column_name, nvalue.value().clone());
+                parameters.push(nvalue.name().to_string(), nvalue.value().clone());
             }
 
             // Generate the column names
@@ -142,6 +142,58 @@ mod tests {
             "UPDATE Test SET name = ?2, email = ?3 WHERE id = ?1;"
         );
         assert_eq!(query.values().len(), 3);
+    }
+
+    #[test]
+    fn sqlite_renamed_update() {
+        let table = Table::new(
+            "Users",
+            Columns::new(vec![
+                Column {
+                    alias: Some("user_id".to_string()),
+                    ..Column::from((
+                        "id".to_string(),
+                        ColumnType::Integer,
+                        ColumnOptions::primary_key(),
+                    ))
+                },
+                Column {
+                    alias: Some("full_name".to_string()),
+                    ..Column::from(("name", ColumnType::Text))
+                },
+            ]),
+        );
+        for (mode, expected) in [
+            (
+                ValueBindingMode::Numeric,
+                "UPDATE Users SET full_name = ?1 WHERE user_id = ?2;",
+            ),
+            (
+                ValueBindingMode::Named,
+                "UPDATE Users SET full_name = :name WHERE user_id = :id;",
+            ),
+            (
+                ValueBindingMode::Placeholder,
+                "UPDATE Users SET full_name = ? WHERE user_id = ?;",
+            ),
+        ] {
+            let query = QueryBuilder::update()
+                .table(&table)
+                .set_value_mode(mode)
+                .add_value("name", "Alice")
+                .add_value("id", 1)
+                .build()
+                .unwrap();
+            assert_eq!(query.as_sql(), expected);
+            assert_eq!(
+                query.values().get(&"name".to_string()),
+                Some(&Value::Text("Alice".to_string()))
+            );
+            assert_eq!(
+                query.values().get(&"id".to_string()),
+                Some(&Value::Integer(1))
+            );
+        }
     }
 
     #[test]

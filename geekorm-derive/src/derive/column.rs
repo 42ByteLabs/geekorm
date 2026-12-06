@@ -16,7 +16,7 @@ use crate::{
     internal::TableState,
 };
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct ColumnsDerive {
     pub(crate) columns: Vec<ColumnDerive>,
 }
@@ -151,6 +151,8 @@ pub(crate) struct ColumnDerive {
 
     /// Name to be used in the database
     pub(crate) name: String,
+    /// Name of the table the column is in
+    pub(crate) table_name: Option<String>,
     /// Alias to the original struct name
     pub(crate) alias: String,
     pub(crate) coltype: ColumnTypeDerive,
@@ -660,6 +662,7 @@ impl Default for ColumnDerive {
     fn default() -> Self {
         ColumnDerive {
             name: String::new(),
+            table_name: None,
             coltype: ColumnTypeDerive::Text,
             colopts: ColumnOptionsDerive::default(),
             foreign_key: None,
@@ -687,9 +690,18 @@ impl Debug for ColumnDerive {
 impl ToTokens for ColumnDerive {
     fn to_tokens(&self, tokens: &mut proc_macro2::TokenStream) {
         let name = &self.name;
+        let table_name = match &self.table_name {
+            Some(t) => quote! { Some(String::from(#t)) },
+            None => quote! { None },
+        };
         let coltype = &self.coltype;
         let colopts = &self.colopts;
-        let alias = &self.alias;
+        let alias = if !self.alias.is_empty() {
+            let alias = &self.alias;
+            quote! { Some(String::from(#alias))}
+        } else {
+            quote! { None }
+        };
         let fk = match &self.foreign_key {
             Some(key) => quote! { Some(String::from(#key)) },
             None => quote! { None },
@@ -700,9 +712,9 @@ impl ToTokens for ColumnDerive {
                 name: String::from(#name),
                 column_type: #coltype,
                 column_options: #colopts,
-                alias: Some(String::from(#alias)),
+                alias: #alias,
                 foreign_key: #fk,
-                table_name: None
+                table_name: #table_name
             }
         });
     }

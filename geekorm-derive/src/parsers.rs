@@ -36,21 +36,28 @@ pub(crate) fn derive_parser(ast: &DeriveInput) -> Result<TokenStream, syn::Error
             ..
         }) => {
             let mut errors: Vec<syn::Error> = Vec::new();
+
+            let mut table = TableDerive {
+                name: name.to_string(),
+                columns: ColumnsDerive::default(),
+                database: None,
+            };
+            table.apply_attributes(&attributes);
+
             let mut columns: Vec<ColumnDerive> = Vec::new();
 
             for field in fields.named.iter() {
                 match ColumnDerive::try_from(field) {
-                    Ok(column) => columns.push(column),
+                    Ok(mut column) => {
+                        column.table_name = Some(table.name.clone());
+                        columns.push(column)
+                    }
                     Err(err) => errors.push(err),
                 }
             }
 
-            let mut table = TableDerive {
-                name: name.to_string(),
-                columns: ColumnsDerive::from(columns),
-                database: None,
-            };
-            table.apply_attributes(&attributes);
+            table.columns = ColumnsDerive::from(columns);
+
             TableState::add(table.clone().into());
 
             // Generate for the whole table

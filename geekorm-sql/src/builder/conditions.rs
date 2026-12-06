@@ -121,7 +121,7 @@ impl ToSql for WhereClause {
             stream.push_str("WHERE ");
 
             for (column, qcondition, wcondition) in &self.conditions {
-                stream.push_str(column);
+                stream.push_str(&query.physical_column_name(column));
                 stream.push(' ');
                 stream.push_str(&qcondition.sql());
                 stream.push(' ');

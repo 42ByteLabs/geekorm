@@ -130,6 +130,108 @@ mod tests {
     }
 
     #[test]
+    fn sqlite_column_rename() {
+        use geekorm::prelude::{GeekConnector, QueryBuilderTrait, TableBuilder, TablePrimaryKey};
+
+        #[derive(geekorm::Table, Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+        struct RenamedFieldUsers {
+            #[geekorm(primary_key, auto_increment)]
+            id: geekorm::PrimaryKeyInteger,
+            #[geekorm(rename = "full_name")]
+            name: String,
+        }
+
+        let table = RenamedFieldUsers::table();
+        assert_eq!(
+            table.columns.get("name").unwrap().alias.as_deref(),
+            Some("full_name")
+        );
+        assert_eq!(table.columns.get("id").unwrap().alias, None);
+        assert_eq!(
+            RenamedFieldUsers::query_select().build().unwrap().as_sql(),
+            "SELECT id, full_name AS name FROM RenamedFieldUsers;"
+        );
+        let user = RenamedFieldUsers {
+            name: "John Doe".to_string(),
+            ..Default::default()
+        };
+        assert_eq!(
+            RenamedFieldUsers::query_insert(&user).as_sql(),
+            "INSERT INTO RenamedFieldUsers (full_name) VALUES (?1);"
+        );
+    }
+
+    #[test]
+    fn sqlite_table_rename() {
+        use geekorm::prelude::{
+            ForeignKey, GeekConnector, QueryBuilderTrait, TableBuilder, TablePrimaryKey,
+        };
+
+        #[derive(geekorm::Table, Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+        #[geekorm(rename = "renamed_users")]
+        struct RenamedTableUsers {
+            #[geekorm(primary_key, auto_increment)]
+            id: geekorm::PrimaryKeyInteger,
+        }
+
+        #[derive(geekorm::Table, Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+        struct RenamedTablePosts {
+            #[geekorm(primary_key, auto_increment)]
+            id: geekorm::PrimaryKeyInteger,
+            #[geekorm(foreign_key = "renamed_users.id")]
+            author: ForeignKey<i32, RenamedTableUsers>,
+        }
+
+        assert_eq!(
+            RenamedTableUsers::query_select().build().unwrap().as_sql(),
+            "SELECT id FROM renamed_users;"
+        );
+        assert_eq!(
+            RenamedTableUsers::query_create().build().unwrap().as_sql(),
+            "CREATE TABLE IF NOT EXISTS renamed_users (id INTEGER PRIMARY KEY AUTOINCREMENT);"
+        );
+        assert_eq!(
+            RenamedTablePosts::query_select()
+                .join(RenamedTableUsers::table())
+                .build()
+                .unwrap()
+                .as_sql(),
+            "SELECT RenamedTablePosts.id, RenamedTablePosts.author, renamed_users.id FROM RenamedTablePosts JOIN renamed_users ON RenamedTablePosts.author = renamed_users.id;"
+        );
+    }
+
+    #[test]
+    fn sqlite_derived_join() {
+        use geekorm::prelude::{
+            ForeignKey, GeekConnector, QueryBuilderTrait, TableBuilder, TablePrimaryKey,
+        };
+
+        #[derive(geekorm::Table, Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+        struct JoinUsers {
+            #[geekorm(primary_key, auto_increment)]
+            id: geekorm::PrimaryKeyInteger,
+        }
+
+        #[derive(geekorm::Table, Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+        struct JoinPosts {
+            #[geekorm(primary_key, auto_increment)]
+            id: geekorm::PrimaryKeyInteger,
+            #[geekorm(foreign_key = "JoinUsers.id")]
+            author: ForeignKey<i32, JoinUsers>,
+        }
+
+        let query = JoinPosts::query_select()
+            .join(JoinUsers::table())
+            .build()
+            .unwrap();
+
+        assert_eq!(
+            query.as_sql(),
+            "SELECT JoinPosts.id, JoinPosts.author, JoinUsers.id FROM JoinPosts JOIN JoinUsers ON JoinPosts.author = JoinUsers.id;"
+        );
+    }
+
+    #[test]
     fn sqlite_inner_join() {
         let table = table_users();
         let image_table = table_images();
