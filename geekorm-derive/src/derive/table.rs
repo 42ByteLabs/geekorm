@@ -65,3 +65,84 @@ impl From<TableDerive> for Table {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::internal::TableState;
+
+    #[test]
+    fn schema_state() {
+        let fields: [syn::Field; 3] = [
+            syn::parse_quote! {
+                #[geekorm(primary_key, auto_increment)]
+                id: PrimaryKeyInteger
+            },
+            syn::parse_quote! {
+                #[geekorm(foreign_key = "Users.id", rename = "author_id")]
+                author: ForeignKey<i32, Users>
+            },
+            syn::parse_quote! {
+                #[geekorm(skip)]
+                cached_label: String
+            },
+        ];
+        let columns = fields
+            .iter()
+            .map(|field| {
+                let mut column = ColumnDerive::try_from(field).unwrap();
+                column.table_name = Some("Posts".to_string());
+                column
+            })
+            .collect::<Vec<_>>();
+        let table = TableDerive {
+            name: "Posts".to_string(),
+            columns: ColumnsDerive::from(columns),
+            database: Some("Blog".to_string()),
+        };
+        // Construct state directly so this test never touches the shared state file.
+        let state = TableState {
+            created_at: chrono::DateTime::<chrono::Utc>::UNIX_EPOCH,
+            updated_at: chrono::DateTime::<chrono::Utc>::UNIX_EPOCH,
+            tables: vec![table.into()],
+        };
+        let json = serde_json::to_value(state).unwrap();
+        assert_eq!(
+            json["tables"][0],
+            serde_json::json!({
+                "name": "Posts",
+                "database": "Blog",
+                "columns": {
+                    "columns": [
+                        {
+                            "name": "id",
+                            "column_type": "Integer",
+                            "column_options": {
+                                "primary_key": true,
+                                "unique": false,
+                                "not_null": false,
+                                "auto_increment": true
+                            },
+                            "alias": null,
+                            "foreign_key": null,
+                            "table_name": "Posts"
+                        },
+                        {
+                            "name": "author",
+                            "column_type": "ForeignKey",
+                            "column_options": {
+                                "primary_key": false,
+                                "unique": false,
+                                "not_null": true,
+                                "auto_increment": false
+                            },
+                            "alias": "author_id",
+                            "foreign_key": "Users.id",
+                            "table_name": "Posts"
+                        }
+                    ]
+                }
+            })
+        );
+    }
+}
