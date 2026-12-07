@@ -82,7 +82,7 @@ impl ColumnsDerive {
 
     /// Creates a new instance of the struct and passes in the columns
     pub(crate) fn to_self(&self) -> TokenStream {
-        let columns = self.columns.iter().map(|c| c.to_self());
+        let columns = self.columns.iter().filter(|c| !c.skip).map(|c| c.to_self());
         quote! {
             Self {
                 #(#columns),*
@@ -116,7 +116,14 @@ impl ToTokens for ColumnsDerive {
 
 impl From<ColumnsDerive> for geekorm_core::Columns {
     fn from(value: ColumnsDerive) -> Self {
-        geekorm_core::Columns::new(value.columns.into_iter().map(|c| c.into()).collect())
+        geekorm_core::Columns::new(
+            value
+                .columns
+                .into_iter()
+                .filter(|c| !c.skip)
+                .map(|c| c.into())
+                .collect(),
+        )
     }
 }
 
@@ -226,13 +233,11 @@ impl ColumnDerive {
                         }
                     }
                     GeekAttributeKeys::PrimaryKey => {
-                        self.colopts = ColumnOptionsDerive {
-                            primary_key: true,
-                            auto_increment: true,
-                            ..Default::default()
-                        };
-                        self.coltype = ColumnTypeDerive::Integer;
-                        // TODO: What about String PKs?
+                        self.colopts.primary_key = true;
+                        // Integer is auto_increment
+                        if self.coltype == ColumnTypeDerive::Integer {
+                            self.colopts.auto_increment = true;
+                        }
                     }
                     GeekAttributeKeys::AutoIncrement => {
                         if let Some(value) = &attr.value {
@@ -722,7 +727,17 @@ impl ToTokens for ColumnDerive {
 
 impl From<ColumnDerive> for geekorm_core::Column {
     fn from(value: ColumnDerive) -> Self {
-        geekorm_core::Column::from((value.name, ColumnType::from(value.coltype)))
+        Self {
+            column_options: value.colopts.into(),
+            table_name: value.table_name,
+            alias: if value.alias.is_empty() {
+                None
+            } else {
+                Some(value.alias)
+            },
+            foreign_key: value.foreign_key,
+            ..geekorm_core::Column::from((value.name, ColumnType::from(value.coltype)))
+        }
     }
 }
 
@@ -774,6 +789,91 @@ impl TryFrom<&Field> for ColumnDerive {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn schema_column(field: Field) -> geekorm_core::Column {
+        // Exercise the conversion used for persisted schemas, not ToTokens.
+        let column: geekorm_core::Column = ColumnDerive::try_from(&field).unwrap().into();
+        serde_json::from_value(serde_json::to_value(column).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn schema_primary_key() {
+        let column = schema_column(syn::parse_quote! {
+            #[geekorm(primary_key)]
+            id: PrimaryKeyInteger
+        });
+        assert_eq!(column.name, "id");
+        assert_eq!(column.column_type, ColumnType::Integer);
+        assert!(column.column_options.primary_key);
+        assert!(column.column_options.auto_increment);
+    }
+
+    #[test]
+    fn schema_constraints() {
+        let column = schema_column(syn::parse_quote! {
+            #[geekorm(unique)]
+            username: String
+        });
+        assert!(column.column_options.unique);
+        assert!(column.column_options.not_null);
+        assert!(!column.column_options.primary_key);
+        assert!(!column.column_options.auto_increment);
+
+        let optional = schema_column(syn::parse_quote! { nickname: Option<String> });
+        assert!(!optional.column_options.not_null);
+    }
+
+    #[test]
+    fn schema_alias() {
+        let column = schema_column(syn::parse_quote! {
+            #[geekorm(rename = "full_name")]
+            name: String
+        });
+        assert_eq!(column.name, "name");
+        assert_eq!(column.alias.as_deref(), Some("full_name"));
+    }
+
+    #[test]
+    fn schema_foreign_key() {
+        let column = schema_column(syn::parse_quote! {
+            #[geekorm(foreign_key = "Users.id")]
+            author: ForeignKey<i32, Users>
+        });
+        assert_eq!(column.column_type, ColumnType::ForeignKey);
+        assert_eq!(column.foreign_key.as_deref(), Some("Users.id"));
+    }
+
+    #[test]
+    fn schema_table_name() {
+        let field: Field = syn::parse_quote! { name: String };
+        let mut column = ColumnDerive::try_from(&field).unwrap();
+        column.table_name = Some("Users".to_string());
+        let column: geekorm_core::Column = column.into();
+        let column: geekorm_core::Column =
+            serde_json::from_value(serde_json::to_value(column).unwrap()).unwrap();
+        assert_eq!(column.table_name.as_deref(), Some("Users"));
+    }
+
+    #[test]
+    fn schema_skipped_columns() {
+        let fields: [Field; 2] = [
+            syn::parse_quote! { name: String },
+            syn::parse_quote! {
+                #[geekorm(skip)]
+                cached_label: String
+            },
+        ];
+        let columns = ColumnsDerive::from(
+            fields
+                .iter()
+                .map(|field| ColumnDerive::try_from(field).unwrap())
+                .collect::<Vec<_>>(),
+        );
+        let columns: geekorm_core::Columns = columns.into();
+        let columns: geekorm_core::Columns =
+            serde_json::from_value(serde_json::to_value(columns).unwrap()).unwrap();
+        assert_eq!(columns.get_names(), vec!["name"]);
+    }
 
     #[test]
     fn test_primary_key() {

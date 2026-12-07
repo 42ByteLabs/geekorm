@@ -13,7 +13,7 @@ const INTEGER_TYPES: &[&str] = &[
     "usize",
 ];
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ColumnTypeDerive {
     Text,
     Integer,
@@ -75,30 +75,33 @@ pub(crate) fn parse_path(
     match typ {
         Type::Slice(_) => Ok((ColumnTypeDerive::Text, ColumnOptionsDerive::default())),
         Type::Path(path) => {
-            let ident = path.path.segments.first().unwrap().ident.clone();
+            let segment = path.path.segments.last().unwrap();
+            let ident = segment.ident.clone();
 
             let ident_name = ident.to_string();
 
             match ident_name.as_str() {
                 // GeekORM types
                 "PrimaryKey" => {
-                    let inner_type = match path.path.segments.first().unwrap().arguments {
+                    let inner_type = match segment.arguments {
                         syn::PathArguments::AngleBracketed(ref args) => args.args.first().unwrap(),
                         _ => abort!(ident, "Unsupported PrimaryKey type"),
                     };
                     let inner_type_name = match inner_type {
                         GenericArgument::Type(Type::Path(TypePath { path, .. })) => {
-                            path.segments.first().unwrap().ident.to_string()
+                            path.segments.last().unwrap().ident.to_string()
                         }
                         _ => panic!("Unsupported PrimaryKey type"),
                     };
 
                     // TODO: Bit of a temp hack
-                    let ctype = if INTEGER_TYPES.contains(&inner_type_name.as_str()) {
-                        ColumnTypeDerive::Integer
-                    } else {
-                        ColumnTypeDerive::Text
-                    };
+                    // If the inner type is an integer, auto increment
+                    let (ctype, auto_increment) =
+                        if INTEGER_TYPES.contains(&inner_type_name.as_str()) {
+                            (ColumnTypeDerive::Integer, true)
+                        } else {
+                            (ColumnTypeDerive::Text, false)
+                        };
 
                     Ok((
                         ctype,
@@ -106,8 +109,7 @@ pub(crate) fn parse_path(
                             primary_key: true,
                             unique: false,
                             not_null: false,
-                            // If the inner type is an integer, auto increment
-                            auto_increment: INTEGER_TYPES.contains(&inner_type_name.as_str()),
+                            auto_increment,
                         },
                     ))
                 }
@@ -146,7 +148,7 @@ pub(crate) fn parse_path(
                 "bool" => Ok((ColumnTypeDerive::Boolean, ColumnOptionsDerive::default())),
                 "Option" => {
                     // Get the inner type of the Option
-                    let inner_type = match path.path.segments.first().unwrap().arguments {
+                    let inner_type = match segment.arguments {
                         syn::PathArguments::AngleBracketed(ref args) => args.args.first().unwrap(),
                         _ => {
                             return Err(syn::Error::new_spanned(typ, "Unsupported Option type"));
@@ -170,6 +172,15 @@ pub(crate) fn parse_path(
                 "Uuid" => Ok((ColumnTypeDerive::Text, ColumnOptionsDerive::default())),
                 #[cfg(feature = "chrono")]
                 "chrono" | "DateTime" => {
+                    Ok((ColumnTypeDerive::Text, ColumnOptionsDerive::default()))
+                }
+                #[cfg(feature = "chrono")]
+                _ if path
+                    .path
+                    .segments
+                    .first()
+                    .is_some_and(|segment| segment.ident == "chrono") =>
+                {
                     Ok((ColumnTypeDerive::Text, ColumnOptionsDerive::default()))
                 }
 
@@ -251,6 +262,49 @@ impl From<ColumnOptionsDerive> for geekorm_core::ColumnTypeOptions {
 #[cfg(test)]
 mod tests {
     use super::{ColumnTypeDerive, parse_path};
+
+    #[test]
+    fn qualified_primary_key() {
+        for typ in [
+            syn::parse_quote!(geekorm::PrimaryKeyInteger),
+            syn::parse_quote!(geekorm::PrimaryKey<i32>),
+            syn::parse_quote!(geekorm::PrimaryKey<std::primitive::i32>),
+        ] {
+            let (column_type, options) = parse_path(&typ).unwrap();
+            assert_eq!(column_type, ColumnTypeDerive::Integer);
+            assert!(options.primary_key);
+            assert!(options.auto_increment);
+        }
+    }
+
+    #[test]
+    fn qualified_string_key() {
+        let (column_type, options) =
+            parse_path(&syn::parse_quote!(geekorm::PrimaryKey<std::string::String>)).unwrap();
+        assert_eq!(column_type, ColumnTypeDerive::Text);
+        assert!(options.primary_key);
+        assert!(!options.auto_increment);
+    }
+
+    #[test]
+    fn qualified_option() {
+        let (column_type, options) =
+            parse_path(&syn::parse_quote!(std::option::Option<std::string::String>)).unwrap();
+        assert_eq!(column_type, ColumnTypeDerive::Text);
+        assert!(!options.not_null);
+    }
+
+    #[cfg(feature = "chrono")]
+    #[test]
+    fn qualified_chrono() {
+        for typ in [
+            syn::parse_quote!(chrono::DateTime<chrono::Utc>),
+            syn::parse_quote!(chrono::NaiveDateTime),
+        ] {
+            let (column_type, _) = parse_path(&typ).unwrap();
+            assert_eq!(column_type, ColumnTypeDerive::Text);
+        }
+    }
 
     #[test]
     fn integer_primary_key_uses_integer_column_type() {
